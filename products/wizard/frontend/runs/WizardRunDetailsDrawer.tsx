@@ -8,6 +8,8 @@ import type { WizardRunApi, WizardRunArtifactApi } from '../generated/api.schema
 import { wizardRunCurrentState, wizardRunIsActive, wizardWorkspaceLabel } from '../wizardRunDisplay'
 import { WizardRunDetailsArtifacts } from './WizardRunDetailsArtifacts'
 import { WizardRunEnvironmentTag } from './WizardRunEnvironmentTag'
+import { WizardRunError } from './WizardRunError'
+import { wizardRunErrorDetails } from './wizardRunErrorCatalog'
 import { WizardRunProgress } from './WizardRunProgress'
 import { WizardRunStatusTag } from './WizardRunStatusTag'
 
@@ -35,6 +37,7 @@ export function WizardRunDetailsDrawer({
     onRunAgain: (run: WizardRunApi) => void
 }): JSX.Element {
     const pullRequest = artifacts.find((artifact) => artifact.artifact_type === 'pull_request')
+    const runError = run?.status === 'failed' ? wizardRunErrorDetails(run.error_code, run.error_message) : null
 
     return (
         <LemonDrawer
@@ -140,14 +143,20 @@ export function WizardRunDetailsDrawer({
                                         : 'info'
                             }
                         >
-                            <div className="font-semibold">{wizardRunCurrentState(run)}</div>
-                            <div className="text-sm">
-                                {run.status === 'completed'
-                                    ? `${artifacts.length} artifact${artifacts.length === 1 ? '' : 's'} produced.`
-                                    : wizardRunIsActive(run)
-                                      ? 'Updates appear here automatically.'
-                                      : run.error_message || 'The run has ended.'}
-                            </div>
+                            {runError ? (
+                                <WizardRunError error={runError} />
+                            ) : (
+                                <>
+                                    <div className="font-semibold">{wizardRunCurrentState(run)}</div>
+                                    <div className="text-sm">
+                                        {run.status === 'completed'
+                                            ? `${artifacts.length} artifact${artifacts.length === 1 ? '' : 's'} produced.`
+                                            : wizardRunIsActive(run)
+                                              ? 'Updates appear here automatically.'
+                                              : 'The run has ended.'}
+                                    </div>
+                                </>
+                            )}
                         </LemonBanner>
                     </section>
 

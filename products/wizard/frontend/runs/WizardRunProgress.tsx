@@ -4,6 +4,7 @@ import { Spinner } from '@posthog/lemon-ui'
 import { TZLabel } from 'lib/components/TZLabel'
 
 import type { WizardRunApi } from '../generated/api.schemas'
+import { wizardRunErrorDetails } from './wizardRunErrorCatalog'
 
 type ProgressState = 'complete' | 'active' | 'pending' | 'failed'
 
@@ -62,6 +63,7 @@ function ProgressIcon({ state }: { state: ProgressState }): JSX.Element {
 }
 
 export function WizardRunProgress({ run }: { run: WizardRunApi }): JSX.Element {
+    const runError = wizardRunErrorDetails(run.error_code, run.error_message)
     const steps = [
         {
             title: 'Run created',
@@ -96,9 +98,9 @@ export function WizardRunProgress({ run }: { run: WizardRunApi }): JSX.Element {
                         <div className="min-w-0">
                             <div className="font-semibold">{step.title}</div>
                             <div className="text-xs text-muted">{step.detail}</div>
-                            {state === 'failed' && run.error_message && (
+                            {state === 'failed' && (
                                 <div className="mt-1 flex items-center gap-1 text-xs text-danger">
-                                    <IconWarning /> {run.error_message}
+                                    <IconWarning /> {runError.title}
                                 </div>
                             )}
                         </div>

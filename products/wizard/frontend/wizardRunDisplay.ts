@@ -1,4 +1,5 @@
 import { WizardRunApi, WizardRunStageEnumApi } from './generated/api.schemas'
+import { wizardRunErrorDetails } from './runs/wizardRunErrorCatalog'
 
 export function wizardWorkspaceLabel(run: WizardRunApi): string {
     return run.workspace.type === 'git_repository' ? run.workspace.repository : run.workspace.project_name
@@ -27,7 +28,7 @@ export function wizardRunCurrentState(run: WizardRunApi): string {
         return 'Completed successfully'
     }
     if (run.status === 'failed') {
-        return run.error_message || 'The Wizard run failed'
+        return wizardRunErrorDetails(run.error_code, run.error_message).title
     }
     if (run.status === 'cancelled') {
         return 'Run canceled'
