@@ -75,6 +75,19 @@ const OVERVIEW: RepoOverviewApi = {
     open_to_merge_series_granularity: 'day',
     ready_to_merge_series: [],
     ready_to_merge_series_granularity: 'day',
+    delivery_pipeline: {
+        merged_pr_count: 52,
+        stages: [
+            { stage: 'open_to_gate', median_seconds: 16 * 3600 + 18 * 60, p90_seconds: 4 * 86400, pr_count: 39 },
+            { stage: 'gate_to_merge', median_seconds: 30 * 60 + 42, p90_seconds: 3 * 3600 + 8 * 60, pr_count: 39 },
+            { stage: 'merge_to_live', median_seconds: 29 * 60 + 42, p90_seconds: 79 * 60 + 24, pr_count: 48 },
+        ],
+        median_open_to_live_seconds: 17 * 3600 + 20 * 60,
+        median_open_to_live_seconds_prev: 21 * 3600,
+        open_to_live_pr_count: 48,
+        production_environments: ['prod-eu', 'prod-us'],
+        deploys_available: true,
+    },
 }
 
 const ACTIVITY: WorkflowRunActivityApi = {
