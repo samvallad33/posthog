@@ -73,9 +73,8 @@ class TestResolveGitHubTables(BaseTest):
         )
 
     def test_resolves_synced_optional_endpoints(self) -> None:
-        # The optional endpoints reach the resolved tables only if they are listed as curated
-        # endpoints; drop one and every read over it silently degrades to "not synced" instead
-        # of failing loudly.
+        # Drop one from the curated endpoints and every read over it silently degrades to
+        # "not synced" instead of failing loudly.
         self._connect(
             prefix="myprefix",
             schemas=[

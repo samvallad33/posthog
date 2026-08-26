@@ -1,26 +1,20 @@
 """Curated view over a repo's GitHub deployments, joined to the status that made them live.
 
-A deployment row records only the *request* to deploy a ref; the moment the change is actually
-serving is the first ``success`` status GitHub attaches to it. This builder collapses the pair into
-one row per deployment so consumers read a single "went live at" timestamp, and drops deployments
-that never succeeded — a deploy that failed or is still running never shipped anything.
+A deployment row records only the request to deploy a ref; the change is serving at the first
+``success`` status on it. Deployments that never succeeded shipped nothing, so they drop here.
 
-``is_production`` answers "does this environment serve users" from GitHub's own
-``production_environment`` flag, falling back to the environment's name. The flag is optional in
-the deployment API and many repos never set it, so a name test is the only thing left; consumers
-surface the environments they counted so a mis-classified name is visible rather than silent.
+GitHub's ``production_environment`` flag is optional and many repos never set it, so
+``is_production`` falls back to the environment's name.
 """
 
 SUCCESS_STATE = "success"
 
-# `prod`, `production`, and the regional/suffixed forms (`prod-us`, `production_eu`). Deliberately
-# anchored: `preview-pr-123` and `reproduction` must not read as production.
+# `prod`, `production`, `prod-us`, `production_eu`. Anchored so `preview-pr-123` and `reproduction`
+# do not read as production.
 _PRODUCTION_NAME_PATTERN = "^prod(uction)?([-_.].*)?$"
 
 
 def build_query(*, deployments_table: str, statuses_table: str) -> str:
-    """Curated SELECT over a repo's deployments: one row per deployment that reached ``success``,
-    carrying the request time, the go-live time, and whether the environment serves users."""
     return f"""
         SELECT environment, is_production, created_at, succeeded_at
         FROM (

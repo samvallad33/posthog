@@ -200,9 +200,8 @@ class CuratedGitHubSource:
         return f"({team_members.build_query(self._tables.team_members)})"
 
     def deployments_source(self) -> str | None:
-        """Curated deployments ``SELECT`` subquery, or None when the optional deployments and
-        deployment-statuses pair isn't synced. Either half missing degrades the same way: without
-        statuses a deployment never says whether it shipped."""
+        """Curated deployments ``SELECT`` subquery, or None when the deployments/statuses pair
+        isn't synced."""
         if not (self._tables.deployments and self._tables.deployment_statuses):
             return None
         query = deployments.build_query(

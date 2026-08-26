@@ -53,9 +53,7 @@ TEAM_MEMBERS_SCHEMA = "team_members"
 # Immutable issue/PR events, the substrate for ready-to-merge timing. Optional at the source,
 # so reads must degrade gracefully (no transition data) exactly like workflow_jobs.
 ISSUE_EVENTS_SCHEMA = "issue_events"
-# Deploy requests and the statuses that make them live — the substrate for merge-to-production
-# timing. Only useful as a pair (a deployment alone never says whether it shipped), and optional
-# at the source, so reads degrade gracefully (no deploy stage) exactly like workflow_jobs.
+# Deploy requests plus their statuses, read as a pair. Optional at the source, like workflow_jobs.
 DEPLOYMENTS_SCHEMA = "deployments"
 DEPLOYMENT_STATUSES_SCHEMA = "deployment_statuses"
 
@@ -92,8 +90,7 @@ class GitHubTables:
     team_members: str | None = None
     # Optional: present only once issue events are synced; None means "no transition data".
     issue_events: str | None = None
-    # Optional pair: both are present only once deployments and their statuses are synced. Either
-    # one missing means "no deploy data" — a deployment without its statuses never says it shipped.
+    # Optional pair; either half missing means no deploy data.
     deployments: str | None = None
     deployment_statuses: str | None = None
     # Used to scope cross-store reads such as CI traces to the selected source's repository.

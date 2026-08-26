@@ -17,8 +17,9 @@ with runtime validation on construction, so a mapper that hands back the wrong
 shape fails at the facade boundary instead of producing malformed JSON later.
 
 Provider-specific shapes (GitHub column names, nesting) never reach here — the
-read layer maps them into these types. Reviewers, deploys, and file paths are
-intentionally absent until the warehouse data that backs them lands.
+read layer maps them into these types. Reviewers and file paths are intentionally
+absent until the warehouse data that backs them lands; deploys are modeled only as
+far as the deployments snapshot reaches (``DeliveryPipeline``).
 """
 
 from dataclasses import field
@@ -1052,6 +1053,58 @@ class ReadyToMergeBucket:
     p50_seconds: float | None
 
 
+class DeliveryStage(StrEnum):
+    """A leg of the path from a PR opening to its change serving production, named for the
+    timestamps that bound it because only the bounds are observed. ``OPEN_TO_GATE`` holds review,
+    rework, idle time, and the wait for a queue slot, fused.
+
+    - ``OPEN_TO_GATE``: ``created_at`` to the PR's first merge-queue gate run starting.
+    - ``GATE_TO_MERGE``: that gate run starting to ``merged_at``.
+    - ``MERGE_TO_LIVE``: ``merged_at`` to the first production deploy requested after it succeeding.
+    """
+
+    OPEN_TO_GATE = "open_to_gate"
+    GATE_TO_MERGE = "gate_to_merge"
+    MERGE_TO_LIVE = "merge_to_live"
+
+
+@dataclass(frozen=True)
+class DeliveryStageTiming:
+    """One leg's timings over the PRs where both of its bounds were observed. ``pr_count`` is that
+    leg's own denominator: a PR that skipped the queue has no gate legs, and one merged just before
+    the window closed may have no deploy yet."""
+
+    stage: DeliveryStage
+    median_seconds: float | None
+    p90_seconds: float | None
+    pr_count: int
+
+
+@dataclass(frozen=True)
+class DeliveryPipeline:
+    """Where a change's wall-clock time goes between opening a PR and serving production.
+
+    Bots and drafts excluded, per the locked cycle-time recipe. The merge-queue fields on
+    ``RepoOverview`` count all authors instead: they measure the queue, not a person's change.
+
+    **The leg medians do not sum to ``median_open_to_live_seconds``**: a median of sums is not a sum
+    of medians, and each leg has its own population. The legs compare magnitudes to each other.
+    """
+
+    merged_pr_count: int
+    # Ordered open -> live. A leg with no observed pair still ships, with a zero count and None
+    # timings, so a consumer renders the whole pipeline rather than a hole.
+    stages: list[DeliveryStageTiming]
+    median_open_to_live_seconds: float | None
+    median_open_to_live_seconds_prev: float | None
+    open_to_live_pr_count: int
+    # What a deploy figure covers. GitHub's ``production_environment`` flag is widely unset, so the
+    # read falls back to the environment's name; naming them makes a wrong guess visible.
+    production_environments: list[str]
+    # False when the deployments/deployment_statuses pair isn't synced: no deploy leg, no end-to-end.
+    deploys_available: bool
+
+
 @dataclass(frozen=True)
 class RepoOverview:
     """Repo-level headline aggregates for the landing page, each with its previous-window twin
@@ -1158,6 +1211,8 @@ class RepoOverview:
     ready_to_merge_series: list[ReadyToMergeBucket]
     # Bucket width of `ready_to_merge_series`, chosen to fit the window: 'hour', 'day', or 'week'.
     ready_to_merge_series_granularity: str
+    # Bots and drafts excluded, unlike the headline counts above.
+    delivery_pipeline: DeliveryPipeline
 
 
 @dataclass(frozen=True)

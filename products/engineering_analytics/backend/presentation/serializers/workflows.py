@@ -5,6 +5,8 @@ from rest_framework_dataclasses.serializers import DataclassSerializer
 from products.engineering_analytics.backend.facade.contracts import (
     CostPerMergeBucket,
     CurrentBranchHealth,
+    DeliveryPipeline,
+    DeliveryStageTiming,
     MasterFailureGroup,
     OpenToMergeBucket,
     PassRateBucket,
@@ -324,6 +326,74 @@ class ReadyToMergeBucketSerializer(DataclassSerializer):
         }
 
 
+class DeliveryStageTimingSerializer(DataclassSerializer):
+    class Meta:
+        dataclass = DeliveryStageTiming
+        extra_kwargs = {
+            "stage": {
+                "help_text": "Which leg this is: 'open_to_gate' (created_at to the PR's first "
+                "merge-queue gate run starting), 'gate_to_merge' (that gate run to merged_at), or "
+                "'merge_to_live' (merged_at to the first production deploy requested after it "
+                "reporting success)."
+            },
+            "median_seconds": {
+                "help_text": "Median seconds for this leg. Null when no PR in the window has both "
+                "of its bounds observed.",
+                "allow_null": True,
+            },
+            "p90_seconds": {
+                "help_text": "90th-percentile seconds for this leg. Null when not observed.",
+                "allow_null": True,
+            },
+            "pr_count": {
+                "help_text": "PRs behind this leg's figures. Differs between legs: a PR that skipped "
+                "the merge queue has no gate legs, and one merged just before the window closed may "
+                "have no deploy yet. Read a median against this count, not merged_pr_count."
+            },
+        }
+
+
+class DeliveryPipelineSerializer(DataclassSerializer):
+    stages = DeliveryStageTimingSerializer(
+        many=True,
+        help_text="The legs, ordered open to live. A leg with nothing observed still appears, with "
+        "a zero pr_count and null timings. The leg medians do not sum to "
+        "median_open_to_live_seconds: a median of sums is not a sum of medians, and each leg has "
+        "its own population.",
+    )
+
+    class Meta:
+        dataclass = DeliveryPipeline
+        extra_kwargs = {
+            "merged_pr_count": {
+                "help_text": "PRs merged in the window with bots and drafts excluded. A narrower "
+                "population than RepoOverview.merged_pr_count, which counts all authors."
+            },
+            "median_open_to_live_seconds": {
+                "help_text": "Median created_at to first production deploy succeeding, measured per "
+                "PR rather than summed from the legs. Null when no merged PR has reached production.",
+                "allow_null": True,
+            },
+            "median_open_to_live_seconds_prev": {
+                "help_text": "The same median over the equal-length window before date_from, the "
+                "delta baseline. Null when not observed.",
+                "allow_null": True,
+            },
+            "open_to_live_pr_count": {
+                "help_text": "PRs behind median_open_to_live_seconds: those that reached production."
+            },
+            "production_environments": {
+                "help_text": "GitHub deployment environments counted as production, so a caller can "
+                "show what a deploy figure covers. Resolved from GitHub's production_environment "
+                "flag, falling back to the environment's name because that flag is widely unset."
+            },
+            "deploys_available": {
+                "help_text": "False when the deployments and deployment_statuses endpoints aren't "
+                "synced for this repo: no merge_to_live leg and no end-to-end median."
+            },
+        }
+
+
 class RepoOverviewSerializer(DataclassSerializer):
     cost_series = CostPerMergeBucketSerializer(
         many=True,
@@ -347,6 +417,10 @@ class RepoOverviewSerializer(DataclassSerializer):
         help_text="Median time-to-merge (p50 open_to_merge_seconds, bots/drafts excluded) per bucket across "
         "the window, oldest first, bucketed by open_to_merge_series_granularity. Empty buckets carry null; "
         "the whole series is empty when include_series=false.",
+    )
+    delivery_pipeline = DeliveryPipelineSerializer(
+        help_text="Where a change's wall-clock time goes on the way to production, over PRs merged "
+        "in the window with bots and drafts excluded."
     )
     ready_to_merge_series = ReadyToMergeBucketSerializer(
         many=True,

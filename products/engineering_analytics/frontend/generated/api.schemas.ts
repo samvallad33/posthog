@@ -864,6 +864,64 @@ export interface OpenToMergeBucketApi {
     p50_seconds: number | null
 }
 
+/**
+ * * `open_to_gate` - OPEN_TO_GATE
+ * * `gate_to_merge` - GATE_TO_MERGE
+ * * `merge_to_live` - MERGE_TO_LIVE
+ */
+export type DeliveryStageTimingStageEnumApi =
+    (typeof DeliveryStageTimingStageEnumApi)[keyof typeof DeliveryStageTimingStageEnumApi]
+
+export const DeliveryStageTimingStageEnumApi = {
+    OpenToGate: 'open_to_gate',
+    GateToMerge: 'gate_to_merge',
+    MergeToLive: 'merge_to_live',
+} as const
+
+export interface DeliveryStageTimingApi {
+    /** Which leg this is: 'open_to_gate' (created_at to the PR's first merge-queue gate run starting), 'gate_to_merge' (that gate run to merged_at), or 'merge_to_live' (merged_at to the first production deploy requested after it reporting success).
+     *
+     * * `open_to_gate` - OPEN_TO_GATE
+     * * `gate_to_merge` - GATE_TO_MERGE
+     * * `merge_to_live` - MERGE_TO_LIVE */
+    stage: DeliveryStageTimingStageEnumApi
+    /**
+     * Median seconds for this leg. Null when no PR in the window has both of its bounds observed.
+     * @nullable
+     */
+    median_seconds: number | null
+    /**
+     * 90th-percentile seconds for this leg. Null when not observed.
+     * @nullable
+     */
+    p90_seconds: number | null
+    /** PRs behind this leg's figures. Differs between legs: a PR that skipped the merge queue has no gate legs, and one merged just before the window closed may have no deploy yet. Read a median against this count, not merged_pr_count. */
+    pr_count: number
+}
+
+export interface DeliveryPipelineApi {
+    /** The legs, ordered open to live. A leg with nothing observed still appears, with a zero pr_count and null timings. The leg medians do not sum to median_open_to_live_seconds: a median of sums is not a sum of medians, and each leg has its own population. */
+    stages: DeliveryStageTimingApi[]
+    /** PRs merged in the window with bots and drafts excluded. A narrower population than RepoOverview.merged_pr_count, which counts all authors. */
+    merged_pr_count: number
+    /**
+     * Median created_at to first production deploy succeeding, measured per PR rather than summed from the legs. Null when no merged PR has reached production.
+     * @nullable
+     */
+    median_open_to_live_seconds: number | null
+    /**
+     * The same median over the equal-length window before date_from, the delta baseline. Null when not observed.
+     * @nullable
+     */
+    median_open_to_live_seconds_prev: number | null
+    /** PRs behind median_open_to_live_seconds: those that reached production. */
+    open_to_live_pr_count: number
+    /** GitHub deployment environments counted as production, so a caller can show what a deploy figure covers. Resolved from GitHub's production_environment flag, falling back to the environment's name because that flag is widely unset. */
+    production_environments: string[]
+    /** False when the deployments and deployment_statuses endpoints aren't synced for this repo: no merge_to_live leg and no end-to-end median. */
+    deploys_available: boolean
+}
+
 export interface ReadyToMergeBucketApi {
     /** Bucket start, aligned to ready_to_merge_series_granularity (top of hour, midnight, or Monday). */
     bucket_start: string
@@ -883,6 +941,8 @@ export interface RepoOverviewApi {
     success_rate_series: PassRateBucketApi[]
     /** Median time-to-merge (p50 open_to_merge_seconds, bots/drafts excluded) per bucket across the window, oldest first, bucketed by open_to_merge_series_granularity. Empty buckets carry null; the whole series is empty when include_series=false. */
     open_to_merge_series: OpenToMergeBucketApi[]
+    /** Where a change's wall-clock time goes on the way to production, over PRs merged in the window with bots and drafts excluded. */
+    delivery_pipeline: DeliveryPipelineApi
     /** Median cycle time (p50 per-PR ready_to_merge_seconds, bots/drafts excluded) per bucket across the window, oldest first, bucketed by ready_to_merge_series_granularity. Empty buckets carry null; the whole series is empty when the issue-events table isn't synced or include_series=false, so fall back to open_to_merge_series. */
     ready_to_merge_series: ReadyToMergeBucketApi[]
     /** Workflow runs started in the window, all branches and workflows. */
