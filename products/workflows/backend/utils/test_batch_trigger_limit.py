@@ -84,6 +84,16 @@ class TestTieredHogflowBatchTriggerLimit(BaseTest):
         TeamWorkflowsConfig.objects.update_or_create(team=self.team, defaults={"email_sending_tier": 0})
         assert get_hogflow_batch_trigger_limit(self.team.id) == 5000
 
+    @override_settings(
+        WORKFLOWS_EMAIL_TIER_MODE="enforce",
+        WORKFLOWS_EMAIL_TIER_ENFORCE_TEAMS_CREATED_AFTER="not-a-date",
+    )
+    def test_unparseable_cutoff_does_not_enforce_globally(self) -> None:
+        # A typo in the cutoff must fail open. It cannot silently widen enforcement to every team,
+        # so an unparseable value leaves the team on the flat ceiling instead of the tier-0 cap.
+        TeamWorkflowsConfig.objects.update_or_create(team=self.team, defaults={"email_sending_tier": 0})
+        assert get_hogflow_batch_trigger_limit(self.team.id) == 5000
+
     @override_settings(WORKFLOWS_EMAIL_TIER_MODE="enforce")
     def test_team_without_a_config_row_is_treated_as_tier_zero(self) -> None:
         # A brand-new project has no workflows config row yet, and it must land on the lowest tier
