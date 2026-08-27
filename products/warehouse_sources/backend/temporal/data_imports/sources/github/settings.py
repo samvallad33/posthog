@@ -64,6 +64,14 @@ class GithubEndpointConfig:
     # child rows that never got a webhook (deployment statuses marked inactive) are still
     # collected from the list API. None = webhook drain only.
     webhook_reconcile_lookback_days: Optional[int] = None
+    # Ceiling on how many parents one reconciliation pass fans out over. The pass costs one request
+    # per parent against a rate-limit budget shared with every other GitHub consumer, and the
+    # lookback window is a time span, so on a busy repository the cost of a pass is set by the
+    # customer's deploy rate rather than by anything this source controls. The cap converts that
+    # into a fixed ceiling. Parents arrive newest-first, so the cap drops the oldest parents in the
+    # window, which are the ones least likely to have gained a child since the last pass. None = no
+    # cap, and a repository with fewer parents than the cap is unaffected.
+    webhook_reconcile_max_parents: Optional[int] = None
     # Parent field bumped whenever a child row is created (deployments.updated_at). When set,
     # an incremental fan-out skips parents whose value predates the child watermark — they can
     # hold no unseen children — keeping the reconciliation window cheap to re-walk every sync.
@@ -367,6 +375,11 @@ GITHUB_ENDPOINTS: dict[str, GithubEndpointConfig] = {
         # parents that actually gained a status since the child watermark.
         initial_lookback_days=0,
         webhook_reconcile_lookback_days=30,
+        # A deployment stops gaining statuses within hours of being created, and the reconciliation
+        # runs on every sync, so the newest few hundred deployments hold every status the webhook
+        # drain can still be missing. The full 30-day window stays in place for a repository that
+        # deploys rarely, where it costs little.
+        webhook_reconcile_max_parents=500,
         fan_out_parent_recency_field="updated_at",
         # A deployment status is append-only (each transition is a new, immutable id), so no
         # webhook dedupe is needed — unlike reviews/runs, one id never emits multiple events.
