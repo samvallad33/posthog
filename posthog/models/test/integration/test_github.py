@@ -35,6 +35,7 @@ from posthog.models.integration import (
     Integration,
     invalidate_github_repository_caches_for_installation,
 )
+from posthog.models.user_integration import UserGitHubIntegration, UserIntegration
 
 
 class TestExtractFailingChecks(SimpleTestCase):
@@ -1596,6 +1597,31 @@ class TestGitHubIntegrationModel(BaseTest):
         mock_list_branches.assert_not_called()
         mock_default_branch.assert_not_called()
         assert REGISTRY.get_sample_value("github_integration_cache_accesses_total", labels) == previous_count + 1
+
+    @patch("posthog.models.github_integration_base.GitHubIntegrationBase.get_default_branch")
+    @patch("posthog.models.github_integration_base.GitHubIntegrationBase.list_all_branches")
+    def test_branch_cache_is_shared_across_rows_on_one_installation(self, mock_list_all_branches, mock_default_branch):
+        mock_list_all_branches.return_value = ["main", "develop"]
+        mock_default_branch.return_value = "main"
+        repo = "posthog/posthog"
+        integration = self.create_integration(
+            {"installation_id": "INSTALL", "account": {"name": "PostHog"}},
+            {"access_token": "ACCESS_TOKEN"},
+        )
+        user_integration = UserIntegration.objects.create(
+            user=self.user,
+            kind=UserIntegration.IntegrationKind.GITHUB,
+            integration_id="INSTALL",
+            config={"installation_id": "INSTALL"},
+            sensitive_config={"access_token": "ACCESS_TOKEN"},
+        )
+
+        GitHubIntegration(integration).list_cached_branches(repo)
+        branches, default_branch, _ = UserGitHubIntegration(user_integration).list_cached_branches(repo)
+
+        assert branches == ["main", "develop"]
+        assert default_branch == "main"
+        mock_list_all_branches.assert_called_once_with(repo)
 
     @patch("posthog.models.integration.github.GitHubIntegration.list_branches")
     @patch("posthog.models.integration.github.GitHubIntegration.get_default_branch")

@@ -187,6 +187,19 @@ class GitHubIntegrationBase:
         """The GitHub App installation ID. Override in subclasses where the field name differs."""
         return self.integration.integration_id
 
+    def _installation_cache_scope(self) -> str:
+        """Cache identity for data GitHub scopes to the installation rather than to the PostHog row.
+
+        Several integration rows can point at one installation (a team row plus a personal row per
+        user), and GitHub grants all of them the same repository access through it, so they read the
+        same answer. Keying such a cache on the row splits one shared answer into N copies that each
+        refetch it from GitHub against the one shared per-installation rate-limit budget. This is the
+        same identity rule the egress limiter uses (see posthog/egress/README.md). A row with no
+        installation id keeps a private scope so it can never read another row's entry.
+        """
+        installation_id = self.github_installation_id
+        return f"installation:{installation_id}" if installation_id else f"integration:{self.integration.id}"
+
     # --- App-level JWT authentication ---
 
     @classmethod
@@ -1946,7 +1959,7 @@ class GitHubIntegrationBase:
     def get_default_branch(self, repository: str) -> str:
         """Get the default branch for a repository."""
         repo_path = repository if "/" in repository else f"{self.organization()}/{repository}"
-        cache_key = f"github_integration:default_branch:{self.integration.id}:{repo_path}"
+        cache_key = f"github_integration:default_branch:{self._installation_cache_scope()}:{repo_path}"
 
         cached = cache.get(cache_key)
         if isinstance(cached, str):
@@ -2083,7 +2096,7 @@ class GitHubIntegrationBase:
     # --- Cached branch operations ---
 
     def _get_branch_cache_key(self, repo: str) -> str:
-        return f"github_integration:branches:{self.integration.id}:{repo.lower()}"
+        return f"github_integration:branches:{self._installation_cache_scope()}:{repo.lower()}"
 
     def _get_branch_cache(self, repo: str) -> dict[str, Any] | None:
         cached = cache.get(self._get_branch_cache_key(repo))
