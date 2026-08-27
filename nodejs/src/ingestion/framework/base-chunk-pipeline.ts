@@ -5,7 +5,7 @@ import { BatchBudget } from './batch-budget'
 import { ChunkPipeline, ChunkPipelineResultWithContext, OkResultWithContext } from './chunk-pipeline.interface'
 import { pipelineStepDurationHistogram } from './metrics'
 import { PipelineBuilderContext, PipelineResultWithContext } from './pipeline.interface'
-import { PipelineResult, PipelineResultOk, isOkResult } from './results'
+import { PipelineResult, PipelineResultOk, isOkResult, timeout } from './results'
 import { StepContext, UNLIMITED_STEP_CONTEXT } from './steps'
 
 /**
@@ -33,29 +33,19 @@ export type ChunkProcessingStep<T, U, R extends string = never> = (
 ) => Promise<PipelineResult<U, R>[]>
 
 /**
- * The step context for a whole chunk. A chunk can mix elements from batches
- * with different budgets, so it takes the latest soft deadline of them all:
- * the step is worth running while any of its elements still has time, and the
- * per-element checkpoints decide which elements the step actually receives.
- */
-function chunkStepContext<T, C, R extends string>(items: PipelineResultWithContext<T, C, R>[]): StepContext {
-    let widest: BatchBudget | undefined
-    for (const item of items) {
-        const budget = item.context.budget
-        if (isOkResult(item.result) && budget && (widest === undefined || budget.softAt > widest.softAt)) {
-            widest = budget
-        }
-    }
-    return widest?.stepContext ?? UNLIMITED_STEP_CONTEXT
-}
-
-/**
  * Apply a chunk step to a chunk of results: run the step over the OK values,
  * enforce the one-result-per-value contract, and zip the step results back onto
  * their contexts (recording lastStep and accumulating side effects and
  * warnings). Non-OK results pass through unchanged. This is the single
  * implementation of chunk-step semantics, shared by {@link BaseChunkPipeline}
  * and the group-level pipeChunk in ConcurrentlyGroupingChunkPipeline.
+ *
+ * One chunk can hold elements from batches with different budgets, so the
+ * soft-deadline checkpoint runs per element: an exhausted element becomes a
+ * timeout and passes through the same way a DROP does, and the step runs on
+ * the remainder. The step context carries the latest deadline among the
+ * elements the step receives, so the step keeps working while any of them
+ * still has time.
  */
 export async function applyChunkStepToResults<TIn, TOut, C, RPrev extends string, RStep extends string, D = unknown>(
     step: ChunkProcessingStep<TIn, TOut, RStep>,
@@ -63,15 +53,33 @@ export async function applyChunkStepToResults<TIn, TOut, C, RPrev extends string
     items: PipelineResultWithContext<TIn, C, RPrev>[],
     builderContext?: PipelineBuilderContext<D>
 ): Promise<PipelineResultWithContext<TOut, C, RPrev | RStep>[]> {
-    const successfulValues = items
-        .filter(isSuccessResultWithContext)
-        .map((resultWithContext) => resultWithContext.result.value)
+    const successfulValues: TIn[] = []
+    let widestBudget: BatchBudget | undefined
+    // Indices of the elements the budget cut off. Stays null while every
+    // element has time, which is the only case the hot path ever sees.
+    let budgetCutOff: Set<number> | null = null
+    for (let index = 0; index < items.length; index++) {
+        const item = items[index]
+        if (!isOkResult(item.result)) {
+            continue
+        }
+        const budget = item.context.budget
+        if (budget?.exhausted && budget.enforce) {
+            budgetCutOff ??= new Set<number>()
+            budgetCutOff.add(index)
+            continue
+        }
+        if (budget && (widestBudget === undefined || budget.softAt > widestBudget.softAt)) {
+            widestBudget = budget
+        }
+        successfulValues.push(item.result.value)
+    }
 
     let stepResults: PipelineResult<TOut, RStep>[] = []
     if (successfulValues.length > 0) {
         const end = pipelineStepDurationHistogram.startTimer({ step_name: stepName, step_type: 'chunk' })
         try {
-            const stepContext = chunkStepContext(items)
+            const stepContext = widestBudget?.stepContext ?? UNLIMITED_STEP_CONTEXT
             stepResults = await instrumentFn({ key: stepName, sendException: false, measureTime: false }, () =>
                 step(successfulValues, stepContext)
             )
@@ -107,8 +115,14 @@ export async function applyChunkStepToResults<TIn, TOut, C, RPrev extends string
 
     // Map results back, preserving context and non-successful results
     const output: PipelineResultWithContext<TOut, C, RPrev | RStep>[] = []
-    for (const resultWithContext of items) {
-        if (isOkResult(resultWithContext.result)) {
+    for (let index = 0; index < items.length; index++) {
+        const resultWithContext = items[index]
+        if (budgetCutOff?.has(index)) {
+            output.push({
+                result: timeout(`budget exceeded before ${stepName}`),
+                context: resultWithContext.context,
+            })
+        } else if (isOkResult(resultWithContext.result)) {
             const stepResult = stepResults[stepIndex++]
             output.push({
                 result: stepResult,

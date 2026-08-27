@@ -13,7 +13,7 @@ import {
     createNewChunkPipeline,
     createOkContext,
 } from './helpers'
-import { dlq, drop, ok } from './results'
+import { dlq, drop, isTimeoutResult, ok } from './results'
 import { StepContext } from './steps'
 
 jest.mock('~/common/utils/logger', () => ({
@@ -57,6 +57,48 @@ describe('BaseChunkPipeline', () => {
             await pipeline.next()
 
             expect(seen).toEqual([later.stepContext])
+        })
+
+        it('times out the exhausted elements of a mixed-budget chunk and runs the step on the rest', async () => {
+            const exhausted = BatchBudget.deadlines(Date.now() + 1000, null)
+            exhausted.abort('soft deadline')
+            const healthy = BatchBudget.deadlines(Date.now() + 5000, null)
+            let seen: { id: number }[] = []
+
+            const rootPipeline = createNewChunkPipeline<{ id: number }, { budget: BatchBudget }>().build()
+            const pipeline = new BaseChunkPipeline(function enrichChunk(items: { id: number }[]) {
+                seen = items
+                return Promise.resolve(items.map((item) => ok({ id: item.id * 10 })))
+            }, rootPipeline)
+
+            pipeline.feed([
+                createOkContext({ id: 1 }, { budget: exhausted }),
+                createOkContext({ id: 2 }, { budget: healthy }),
+            ])
+            const results = await pipeline.next()
+
+            expect(seen).toEqual([{ id: 2 }])
+            expect(isTimeoutResult(results![0].result)).toBe(true)
+            expect((results![0].result as { reason: string }).reason).toBe('budget exceeded before enrichChunk')
+            expect(results![1].result).toEqual(ok({ id: 20 }))
+        })
+
+        it('runs the chunk step on an exhausted element in shadow mode', async () => {
+            const exhausted = BatchBudget.deadlines(Date.now() + 1000, null, { enforce: false })
+            exhausted.abort('soft deadline')
+            let seen: { id: number }[] = []
+
+            const rootPipeline = createNewChunkPipeline<{ id: number }, { budget: BatchBudget }>().build()
+            const pipeline = new BaseChunkPipeline(function enrichChunk(items: { id: number }[]) {
+                seen = items
+                return Promise.resolve(items.map((item) => ok({ id: item.id * 10 })))
+            }, rootPipeline)
+
+            pipeline.feed([createOkContext({ id: 1 }, { budget: exhausted })])
+            const results = await pipeline.next()
+
+            expect(seen).toEqual([{ id: 1 }])
+            expect(results![0].result).toEqual(ok({ id: 10 }))
         })
 
         it('should process batch through pipeline', async () => {
