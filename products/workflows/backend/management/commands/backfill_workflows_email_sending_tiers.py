@@ -78,7 +78,10 @@ class Command(BaseCommand):
         if team_ids is not None:
             configs = configs.filter(team_id__in=team_ids)
         state_by_team = {
-            row["team_id"]: row for row in configs.values("team_id", "email_sending_tier", "email_sending_tier_pinned")
+            row["team_id"]: row
+            for row in configs.values(
+                "team_id", "email_sending_tier", "email_sending_tier_pinned", "email_sending_suspended_at"
+            )
         }
 
         decisions: list[TierDecision] = []
@@ -95,7 +98,7 @@ class Command(BaseCommand):
                 history=history,
                 current_tier=state["email_sending_tier"] if state else MIN_EMAIL_SENDING_TIER,
                 tier_updated_at=None,
-                suspended=False,
+                suspended=state is not None and state["email_sending_suspended_at"] is not None,
                 require_time_at_tier=False,
                 single_step=False,
             )
