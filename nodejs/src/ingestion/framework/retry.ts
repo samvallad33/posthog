@@ -1,10 +1,10 @@
 import { logger } from '~/common/utils/logger'
 import { captureException } from '~/common/utils/posthog'
-import { retryIfRetriable } from '~/common/utils/retries'
+import { RetryAbortedError, retryIfRetriable } from '~/common/utils/retries'
 
 import { ChunkProcessingStep } from './base-chunk-pipeline'
 import { pipelineRetryAttemptsHistogram } from './metrics'
-import { dlq } from './results'
+import { dlq, timeout } from './results'
 import { ProcessingStep, StepContext } from './steps'
 
 export interface RetryOptions {
@@ -28,6 +28,10 @@ export interface RetryOptions {
  *
  * Errors without an isRetriable property are rethrown after exhausting
  * retries, causing the process to crash (appropriate for unexpected errors).
+ *
+ * The budget bounds the tail: once the batch's signal has fired the wrapper
+ * stops instead of sleeping for the next attempt, so the post-budget tail is
+ * one attempt of the step rather than all of them.
  */
 export function withStepRetry<T, U, R extends string = never>(
     step: ProcessingStep<T, U, R>,
@@ -44,11 +48,17 @@ export function withStepRetry<T, U, R extends string = never>(
                 },
                 options.tries ?? 3,
                 options.sleepMs ?? 100,
-                options.jitter
+                options.jitter,
+                ctx?.signal
             )
             pipelineRetryAttemptsHistogram.labels({ name, outcome: 'completed' }).observe(attempts)
             return result
         } catch (error) {
+            if (error instanceof RetryAbortedError) {
+                pipelineRetryAttemptsHistogram.labels({ name, outcome: 'budget_exceeded' }).observe(attempts)
+                return timeout(`budget exceeded while retrying ${name}`)
+            }
+
             const isRetriable = (error as any)?.isRetriable
 
             logger.error('🔥', `Step ${name} failed`, {
@@ -84,6 +94,10 @@ export function withStepRetry<T, U, R extends string = never>(
  *
  * Errors without an isRetriable property are rethrown after exhausting
  * retries, causing the process to crash (appropriate for unexpected errors).
+ *
+ * The budget bounds the tail: once the batch's signal has fired the wrapper
+ * stops instead of sleeping for the next attempt, so the post-budget tail is
+ * one attempt of the step rather than all of them.
  */
 export function withChunkRetry<T, U, R extends string = never>(
     step: ChunkProcessingStep<T, U, R>,
@@ -100,11 +114,17 @@ export function withChunkRetry<T, U, R extends string = never>(
                 },
                 options.tries ?? 3,
                 options.sleepMs ?? 100,
-                options.jitter
+                options.jitter,
+                ctx?.signal
             )
             pipelineRetryAttemptsHistogram.labels({ name, outcome: 'completed' }).observe(attempts)
             return result
         } catch (error) {
+            if (error instanceof RetryAbortedError) {
+                pipelineRetryAttemptsHistogram.labels({ name, outcome: 'budget_exceeded' }).observe(attempts)
+                return values.map(() => timeout(`budget exceeded while retrying ${name}`))
+            }
+
             const isRetriable = (error as any)?.isRetriable
 
             logger.error('🔥', `Chunk step ${name} failed`, {

@@ -50,17 +50,29 @@ export function getNextRetryMs(baseMs: number, multiplier: number, attempt: numb
 /** Fraction of each backoff to jitter by default, de-correlating retries across workers. */
 export const DEFAULT_JITTER_FACTOR = 0.05
 
+/** Thrown by {@link retryIfRetriable} when its signal fired instead of the next backoff sleep. */
+export class RetryAbortedError extends Error {
+    constructor(readonly lastError: unknown) {
+        super('Retry aborted before the next attempt')
+        this.name = 'RetryAbortedError'
+    }
+}
+
 /**
  * Retry a function, respecting `error.isRetriable`.
  *
  * Each sleep is jittered down by up to `jitterFactor` of the backoff so
  * concurrent callers don't retry in lockstep. Pass `0` to opt out.
+ *
+ * `signal` bounds the tail: when it has fired the retry stops instead of
+ * sleeping, throwing {@link RetryAbortedError} with the last failure attached.
  */
 export async function retryIfRetriable<T>(
     fn: () => Promise<T>,
     tries = 3,
     sleepMs = 100,
-    jitterFactor = DEFAULT_JITTER_FACTOR
+    jitterFactor = DEFAULT_JITTER_FACTOR,
+    signal?: AbortSignal
 ): Promise<T> {
     let currentSleepMs = sleepMs
     for (let i = 0; i < tries; i++) {
@@ -70,6 +82,10 @@ export async function retryIfRetriable<T>(
             if (error?.isRetriable === false || i === tries - 1) {
                 // Throw if the error is not retryable or if we're out of tries.
                 throw error
+            }
+
+            if (signal?.aborted) {
+                throw new RetryAbortedError(error)
             }
 
             // Fall through, `fn` will retry after sleep.

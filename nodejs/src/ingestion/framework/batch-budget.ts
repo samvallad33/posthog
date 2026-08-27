@@ -15,7 +15,10 @@ import type { StepContext } from './steps'
  * `Infinity`, which makes every checkpoint a no-op.
  */
 export class BatchBudget {
-    /** Fires at the soft deadline or on `abort()`. The only deadline steps ever see. */
+    /**
+     * Fires at the soft deadline or on `abort()`. The only deadline steps ever
+     * see. A shadow-mode budget fires it on `abort()` alone.
+     */
     readonly signal: AbortSignal
 
     /**
@@ -37,7 +40,10 @@ export class BatchBudget {
     ) {
         this.signal = this.controller.signal
         this.stepContext = { signal: this.signal, remainingMs: () => this.remainingMs }
-        if (softAt !== Infinity) {
+        // The signal is the enforcement mechanism, so a shadow-mode budget never
+        // arms it: everything that reacts to the signal must keep working while
+        // the checkpoints only record what they would have done.
+        if (softAt !== Infinity && enforce) {
             this.timer = setTimeout(
                 () => this.controller.abort('batch budget soft deadline'),
                 Math.max(0, softAt - Date.now())

@@ -1,11 +1,12 @@
 import { captureException } from '~/common/utils/posthog'
 
 import { ChunkProcessingStep } from './base-chunk-pipeline'
+import { BatchBudget } from './batch-budget'
 import { newChunkPipelineBuilder, newPipelineBuilder } from './builders'
 import { createOkContext } from './helpers'
 import { pipelineRetryAttemptsHistogram } from './metrics'
 import { getRetryAttempts } from './metrics.test-utils'
-import { PipelineResult, isDlqResult, isOkResult, ok } from './results'
+import { PipelineResult, isDlqResult, isOkResult, isTimeoutResult, ok } from './results'
 import { withChunkRetry, withStepRetry } from './retry'
 import { ProcessingStep } from './steps'
 
@@ -20,6 +21,9 @@ jest.mock('~/common/utils/posthog', () => ({
 }))
 
 const mockCaptureException = captureException as jest.MockedFunction<typeof captureException>
+
+/** The retry sites the budget checkpoint reads live on the element context. */
+type RetryCtx = { budget?: BatchBudget }
 
 class RetriableError extends Error {
     isRetriable = true
@@ -41,7 +45,7 @@ interface Variant {
     run(
         script: () => void,
         retry: Parameters<typeof withStepRetry>[1],
-        opts?: { inputs?: number[]; stepName?: string }
+        opts?: { inputs?: number[]; stepName?: string; budget?: BatchBudget }
     ): Promise<PipelineResult<string>[]>
 }
 
@@ -61,8 +65,8 @@ const stepVariant: Variant = {
                   script()
                   return Promise.resolve(ok(String(v)))
               }
-        const pipeline = newPipelineBuilder<number>().pipe(step, { retry }).build()
-        const result = await pipeline.process(createOkContext(inputs[0], {}))
+        const pipeline = newPipelineBuilder<number, RetryCtx>().pipe(step, { retry }).build()
+        const result = await pipeline.process(createOkContext<number, RetryCtx>(inputs[0], { budget: opts?.budget }))
         return [result.result]
     },
 }
@@ -83,8 +87,8 @@ const chunkVariant: Variant = {
                   script()
                   return Promise.resolve(values.map((v) => ok(String(v))))
               }
-        const pipeline = newChunkPipelineBuilder<number>().pipeChunk(step, { retry }).gather().build()
-        pipeline.feed(inputs.map((v) => createOkContext(v, {})))
+        const pipeline = newChunkPipelineBuilder<number, RetryCtx>().pipeChunk(step, { retry }).gather().build()
+        pipeline.feed(inputs.map((v) => createOkContext<number, RetryCtx>(v, { budget: opts?.budget })))
         const results = await pipeline.next()
         return (results ?? []).map((r) => r.result)
     },
@@ -148,6 +152,39 @@ describe('retry', () => {
             )
             expect(mockCaptureException).not.toHaveBeenCalled()
             expect(await getRetryAttempts('retry_site', 'exhausted')).toEqual({ count: 1, sum: 3 })
+        })
+
+        it('stops retrying once the budget signal fires', async () => {
+            const budget = BatchBudget.deadlines(Date.now() + 1000, null)
+            let attempts = 0
+            const script = (): void => {
+                attempts++
+                // Stands in for the first attempt outlasting the batch's budget.
+                budget.abort('soft deadline')
+                throw new RetriableError('Always fails')
+            }
+
+            const results = await variant.run(script, { name: 'retry_site', tries: 5, sleepMs: 1 }, { budget })
+
+            expect(attempts).toBe(1)
+            expect(results.every(isTimeoutResult)).toBe(true)
+            expect(await getRetryAttempts('retry_site', 'budget_exceeded')).toEqual({ count: 1, sum: 1 })
+        })
+
+        it('keeps retrying past an exhausted shadow-mode budget', async () => {
+            const budget = BatchBudget.deadlines(Date.now() - 1000, null, { enforce: false })
+            let attempts = 0
+            const script = (): void => {
+                attempts++
+                if (attempts < 3) {
+                    throw new RetriableError('Temporary failure')
+                }
+            }
+
+            const results = await variant.run(script, { name: 'retry_site', tries: 5, sleepMs: 1 }, { budget })
+
+            expect(attempts).toBe(3)
+            expect(results.every(isOkResult)).toBe(true)
         })
 
         it('defaults the metric name to the step name', async () => {
