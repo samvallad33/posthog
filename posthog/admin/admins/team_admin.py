@@ -991,6 +991,7 @@ class TeamAdmin(admin.ModelAdmin):
                     "recompute_url": reverse("admin:posthog_team_recompute_email_sending_tier", args=[team.pk]),
                     "team_name_escaped": escapejs(team.name),
                 },
+                request=getattr(self, "_current_request", None),
             )
         )
 
