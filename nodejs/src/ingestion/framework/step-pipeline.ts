@@ -4,7 +4,7 @@ import { logger } from '~/common/utils/logger'
 import { pipelineStepDurationHistogram } from './metrics'
 import { OkResultWithContext, Pipeline, PipelineResultWithContext } from './pipeline.interface'
 import { PipelineResult, PipelineResultType, isOkResult } from './results'
-import { ProcessingStep } from './steps'
+import { ProcessingStep, UNLIMITED_STEP_CONTEXT } from './steps'
 
 export class StepPipeline<TInput, TIntermediate, TOutput, C, RPrev extends string = never, RStep extends string = never>
     implements Pipeline<TInput, TOutput, C, RPrev | RStep>
@@ -12,7 +12,7 @@ export class StepPipeline<TInput, TIntermediate, TOutput, C, RPrev extends strin
     private stepName: string
 
     constructor(
-        private currentStep: (value: TIntermediate) => Promise<PipelineResult<TOutput, RStep>>,
+        private currentStep: ProcessingStep<TIntermediate, TOutput, RStep>,
         private previousPipeline: Pipeline<TInput, TIntermediate, C, RPrev>
     ) {
         this.stepName = currentStep.name || 'anonymousStep'
@@ -40,8 +40,9 @@ export class StepPipeline<TInput, TIntermediate, TOutput, C, RPrev extends strin
         const end = pipelineStepDurationHistogram.startTimer({ step_name: this.stepName, step_type: 'element' })
         let currentResult: PipelineResult<TOutput, RStep>
         try {
+            const stepContext = previousResultWithContext.context.budget?.stepContext ?? UNLIMITED_STEP_CONTEXT
             currentResult = await instrumentFn({ key: this.stepName, sendException: false, measureTime: false }, () =>
-                this.currentStep(previousResult.value)
+                this.currentStep(previousResult.value, stepContext)
             )
             end({ result: PipelineResultType[currentResult.type].toLowerCase() })
         } catch (e) {

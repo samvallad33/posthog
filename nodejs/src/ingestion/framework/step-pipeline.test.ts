@@ -2,10 +2,12 @@ import { Message } from 'node-rdkafka'
 
 import { logger } from '~/common/utils/logger'
 
+import { BatchBudget } from './batch-budget'
 import { createContext, createOkContext } from './helpers'
 import { isOkResult, ok } from './results'
 import { StartPipeline } from './start-pipeline'
 import { StepPipeline } from './step-pipeline'
+import { UNLIMITED_STEP_CONTEXT } from './steps'
 
 jest.mock('~/common/utils/logger', () => ({
     logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
@@ -33,8 +35,21 @@ describe('StepPipeline', () => {
             const pipeline = new StepPipeline(step, previous)
             const result = await pipeline.process(createOkContext({ data: 'test' }, { message }))
 
-            expect(step).toHaveBeenCalledWith({ data: 'test' })
+            expect(step).toHaveBeenCalledWith({ data: 'test' }, UNLIMITED_STEP_CONTEXT)
             expect(result).toEqual(createContext(ok({ processed: 'test' }), { message, lastStep: 'mockConstructor' }))
+        })
+
+        it('hands the step the budget of the batch the item was fed in', async () => {
+            const message: Message = { value: Buffer.from('test'), topic: 'test', partition: 0, offset: 1 } as Message
+            const budget = BatchBudget.deadlines(Date.now() + 5000, null)
+
+            const step = jest.fn().mockResolvedValue(ok({ processed: 'test' }))
+            const previous = new StartPipeline<{ data: string }, unknown>()
+
+            const pipeline = new StepPipeline(step, previous)
+            await pipeline.process(createOkContext({ data: 'test' }, { message, budget }))
+
+            expect(step).toHaveBeenCalledWith({ data: 'test' }, budget.stepContext)
         })
 
         it('should handle step errors and log the debug context', async () => {
@@ -90,8 +105,8 @@ describe('StepPipeline', () => {
 
             const result = await pipeline2.process(createOkContext({ value: 4 }, { message }))
 
-            expect(step1).toHaveBeenCalledWith({ value: 4 })
-            expect(step).toHaveBeenCalledWith({ value: 12 }) // 4 * 3
+            expect(step1).toHaveBeenCalledWith({ value: 4 }, UNLIMITED_STEP_CONTEXT)
+            expect(step).toHaveBeenCalledWith({ value: 12 }, UNLIMITED_STEP_CONTEXT) // 4 * 3
             const pipelineResult = result.result
             expect(isOkResult(pipelineResult)).toBe(true)
             if (isOkResult(pipelineResult)) {

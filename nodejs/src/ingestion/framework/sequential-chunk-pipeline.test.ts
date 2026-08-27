@@ -4,6 +4,7 @@ import { BaseChunkPipeline } from './base-chunk-pipeline'
 import { createBatch, createNewChunkPipeline, createNewPipeline } from './helpers'
 import { dlq, drop, ok } from './results'
 import { SequentialChunkPipeline } from './sequential-chunk-pipeline'
+import { UNLIMITED_STEP_CONTEXT } from './steps'
 
 describe('SequentialChunkPipeline', () => {
     describe('basic functionality', () => {
@@ -46,8 +47,8 @@ describe('SequentialChunkPipeline', () => {
             const results = await pipeline.next()
 
             expect(mockProcessStep).toHaveBeenCalledTimes(2)
-            expect(mockProcessStep).toHaveBeenNthCalledWith(1, { message: messages[0] })
-            expect(mockProcessStep).toHaveBeenNthCalledWith(2, { message: messages[1] })
+            expect(mockProcessStep).toHaveBeenNthCalledWith(1, { message: messages[0] }, UNLIMITED_STEP_CONTEXT)
+            expect(mockProcessStep).toHaveBeenNthCalledWith(2, { message: messages[1] }, UNLIMITED_STEP_CONTEXT)
             expect(results).toEqual([
                 { result: ok({ processed: 'test1' }), context: expect.objectContaining({ message: messages[0] }) },
                 { result: ok({ processed: 'test2' }), context: expect.objectContaining({ message: messages[1] }) },

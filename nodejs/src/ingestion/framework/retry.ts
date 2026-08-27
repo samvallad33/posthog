@@ -5,7 +5,7 @@ import { retryIfRetriable } from '~/common/utils/retries'
 import { ChunkProcessingStep } from './base-chunk-pipeline'
 import { pipelineRetryAttemptsHistogram } from './metrics'
 import { dlq } from './results'
-import { ProcessingStep } from './steps'
+import { ProcessingStep, StepContext } from './steps'
 
 export interface RetryOptions {
     /** Identifies the retry site in the `ingestion_pipeline_retry_attempts` metric. Defaults to the step name. */
@@ -34,13 +34,13 @@ export function withStepRetry<T, U, R extends string = never>(
     options: RetryOptions = {}
 ): ProcessingStep<T, U, R> {
     const name = options.name ?? step.name ?? 'unknown'
-    const wrappedStep: ProcessingStep<T, U, R> = async (value: T) => {
+    const wrappedStep: ProcessingStep<T, U, R> = async (value: T, ctx?: StepContext) => {
         let attempts = 0
         try {
             const result = await retryIfRetriable(
                 () => {
                     attempts++
-                    return step(value)
+                    return step(value, ctx)
                 },
                 options.tries ?? 3,
                 options.sleepMs ?? 100,
@@ -90,13 +90,13 @@ export function withChunkRetry<T, U, R extends string = never>(
     options: RetryOptions = {}
 ): ChunkProcessingStep<T, U, R> {
     const name = options.name ?? step.name ?? 'unknown'
-    const wrappedStep: ChunkProcessingStep<T, U, R> = async (values: T[]) => {
+    const wrappedStep: ChunkProcessingStep<T, U, R> = async (values: T[], ctx?: StepContext) => {
         let attempts = 0
         try {
             const result = await retryIfRetriable(
                 () => {
                     attempts++
-                    return step(values)
+                    return step(values, ctx)
                 },
                 options.tries ?? 3,
                 options.sleepMs ?? 100,

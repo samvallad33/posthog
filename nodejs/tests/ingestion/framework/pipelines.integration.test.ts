@@ -14,7 +14,7 @@ import { newChunkPipelineBuilder } from '~/ingestion/framework/builders'
 import { createBatch, createUnwrapper } from '~/ingestion/framework/helpers'
 import { PipelineConfig } from '~/ingestion/framework/result-handling-pipeline'
 import { PipelineResult, dlq, drop, ok, redirect } from '~/ingestion/framework/results'
-import { ProcessingStep } from '~/ingestion/framework/steps'
+import { ProcessingStep, UNLIMITED_STEP_CONTEXT } from '~/ingestion/framework/steps'
 import { createMockIngestionOutputs } from '~/tests/helpers/mock-ingestion-outputs'
 import { ProjectId, Team } from '~/types'
 
@@ -311,7 +311,8 @@ describe('Pipeline Integration Tests', () => {
                 expect.arrayContaining([
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event1' }) }),
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event2' }) }),
-                ])
+                ]),
+                UNLIMITED_STEP_CONTEXT
             )
         })
 
@@ -378,7 +379,7 @@ describe('Pipeline Integration Tests', () => {
 
             // Verify mock step was called with correct arguments
             expect(step1).toHaveBeenCalledTimes(1)
-            expect(step1).toHaveBeenCalledWith({ message: messages[0] })
+            expect(step1).toHaveBeenCalledWith({ message: messages[0] }, UNLIMITED_STEP_CONTEXT)
         })
 
         it('should handle events that are redirected', async () => {
@@ -454,7 +455,7 @@ describe('Pipeline Integration Tests', () => {
 
             // Verify mock step was called with correct arguments
             expect(step1).toHaveBeenCalledTimes(1)
-            expect(step1).toHaveBeenCalledWith({ message: messages[0] })
+            expect(step1).toHaveBeenCalledWith({ message: messages[0] }, UNLIMITED_STEP_CONTEXT)
         })
 
         it('should handle events that go to DLQ', async () => {
@@ -532,7 +533,7 @@ describe('Pipeline Integration Tests', () => {
 
             // Verify mock step was called with correct arguments
             expect(step1).toHaveBeenCalledTimes(1)
-            expect(step1).toHaveBeenCalledWith({ message: messages[0] })
+            expect(step1).toHaveBeenCalledWith({ message: messages[0] }, UNLIMITED_STEP_CONTEXT)
         })
 
         it('should process events concurrently while preserving final ordering', async () => {
@@ -732,7 +733,8 @@ describe('Pipeline Integration Tests', () => {
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event-1' }) }),
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event-2' }) }),
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event-3' }) }),
-                ])
+                ]),
+                UNLIMITED_STEP_CONTEXT
             )
         })
 
@@ -898,7 +900,8 @@ describe('Pipeline Integration Tests', () => {
                 expect.arrayContaining([
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event1' }) }),
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event3' }) }),
-                ])
+                ]),
+                UNLIMITED_STEP_CONTEXT
             )
         })
     })
@@ -1691,7 +1694,8 @@ describe('Pipeline Integration Tests', () => {
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event-2' }) }),
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event-3' }) }),
                     expect.objectContaining({ event: expect.objectContaining({ uuid: 'event-4' }) }),
-                ])
+                ]),
+                UNLIMITED_STEP_CONTEXT
             )
         })
     })

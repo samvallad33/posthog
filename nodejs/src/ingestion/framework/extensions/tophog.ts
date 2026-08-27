@@ -145,9 +145,9 @@ export function createTopHogWrapper(tracker: TopHogRegistry): TopHogWrapper {
             return step
         }
         const metrics = factories.map((f) => f(tracker))
-        return wrapStep(step, async (input, s) => {
+        return wrapStep(step, async (input, s, ctx) => {
             const ends = metrics.map((m) => m.start(input))
-            const result = await s(input)
+            const result = await s(input, ctx)
             ends.forEach((end) => end(result))
             return result
         })

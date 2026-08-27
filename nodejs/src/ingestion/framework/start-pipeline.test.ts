@@ -4,6 +4,7 @@ import { createContext, createOkContext } from './helpers'
 import { dlq, drop, ok, redirect } from './results'
 import { StartPipeline } from './start-pipeline'
 import { StepPipeline } from './step-pipeline'
+import { UNLIMITED_STEP_CONTEXT } from './steps'
 
 const TEST_REDIRECT_OUTPUT = 'test_redirect' as const
 
@@ -67,7 +68,7 @@ describe('StartPipeline', () => {
 
         const result = await stepPipeline.process(createOkContext({ data: 'test' }, { message }))
 
-        expect(step).toHaveBeenCalledWith({ data: 'test' })
+        expect(step).toHaveBeenCalledWith({ data: 'test' }, UNLIMITED_STEP_CONTEXT)
         expect(result).toEqual(createContext(ok({ processed: 'test' }), { message, lastStep: 'mockConstructor' }))
     })
 })

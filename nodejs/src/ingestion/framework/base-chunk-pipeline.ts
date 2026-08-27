@@ -1,10 +1,12 @@
 import { instrumentFn } from '~/common/tracing/tracing-utils'
 import { logger } from '~/common/utils/logger'
 
+import { BatchBudget } from './batch-budget'
 import { ChunkPipeline, ChunkPipelineResultWithContext, OkResultWithContext } from './chunk-pipeline.interface'
 import { pipelineStepDurationHistogram } from './metrics'
 import { PipelineBuilderContext, PipelineResultWithContext } from './pipeline.interface'
 import { PipelineResult, PipelineResultOk, isOkResult } from './results'
+import { StepContext, UNLIMITED_STEP_CONTEXT } from './steps'
 
 /**
  * Type guard for ResultWithContext that asserts the result is successful
@@ -18,10 +20,34 @@ function isSuccessResultWithContext<T, C, R extends string>(
 /**
  * Chunk processing step that takes an array of values and returns a result per value.
  *
+ * The pipeline always supplies the step context, but the parameter is optional
+ * so a step that ignores time stays a one-argument function. See
+ * {@link ProcessingStep} for the idiom a step that wants it uses.
+ *
  * @typeParam R - Union of redirect output names this step can produce.
  *   Defaults to `never` (no redirects).
  */
-export type ChunkProcessingStep<T, U, R extends string = never> = (values: T[]) => Promise<PipelineResult<U, R>[]>
+export type ChunkProcessingStep<T, U, R extends string = never> = (
+    values: T[],
+    ctx?: StepContext
+) => Promise<PipelineResult<U, R>[]>
+
+/**
+ * The step context for a whole chunk. A chunk can mix elements from batches
+ * with different budgets, so it takes the latest soft deadline of them all:
+ * the step is worth running while any of its elements still has time, and the
+ * per-element checkpoints decide which elements the step actually receives.
+ */
+function chunkStepContext<T, C, R extends string>(items: PipelineResultWithContext<T, C, R>[]): StepContext {
+    let widest: BatchBudget | undefined
+    for (const item of items) {
+        const budget = item.context.budget
+        if (isOkResult(item.result) && budget && (widest === undefined || budget.softAt > widest.softAt)) {
+            widest = budget
+        }
+    }
+    return widest?.stepContext ?? UNLIMITED_STEP_CONTEXT
+}
 
 /**
  * Apply a chunk step to a chunk of results: run the step over the OK values,
@@ -45,8 +71,9 @@ export async function applyChunkStepToResults<TIn, TOut, C, RPrev extends string
     if (successfulValues.length > 0) {
         const end = pipelineStepDurationHistogram.startTimer({ step_name: stepName, step_type: 'chunk' })
         try {
+            const stepContext = chunkStepContext(items)
             stepResults = await instrumentFn({ key: stepName, sendException: false, measureTime: false }, () =>
-                step(successfulValues)
+                step(successfulValues, stepContext)
             )
             end({ result: 'chunk' })
         } catch (e) {

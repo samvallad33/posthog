@@ -1,3 +1,5 @@
+import type { StepContext } from './steps'
+
 /**
  * The time allowance one fed batch has, minted by the pipeline from its
  * constructor factory. Two deadlines, both absolute epoch milliseconds:
@@ -16,6 +18,12 @@ export class BatchBudget {
     /** Fires at the soft deadline or on `abort()`. The only deadline steps ever see. */
     readonly signal: AbortSignal
 
+    /**
+     * The budget as steps see it. Built once per budget, so passing it to a
+     * step costs nothing per element.
+     */
+    readonly stepContext: StepContext
+
     private readonly controller = new AbortController()
     private readonly timer: ReturnType<typeof setTimeout> | null = null
 
@@ -28,6 +36,7 @@ export class BatchBudget {
         readonly enforce: boolean
     ) {
         this.signal = this.controller.signal
+        this.stepContext = { signal: this.signal, remainingMs: () => this.remainingMs }
         if (softAt !== Infinity) {
             this.timer = setTimeout(
                 () => this.controller.abort('batch budget soft deadline'),

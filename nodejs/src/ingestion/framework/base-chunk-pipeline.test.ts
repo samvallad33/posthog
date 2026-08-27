@@ -4,6 +4,7 @@ import { logger } from '~/common/utils/logger'
 import { createMockPipeline } from '~/tests/helpers/mock-pipeline'
 
 import { BaseChunkPipeline } from './base-chunk-pipeline'
+import { BatchBudget } from './batch-budget'
 import {
     aggregateKafkaDebugContexts,
     createBatch,
@@ -13,6 +14,7 @@ import {
     createOkContext,
 } from './helpers'
 import { dlq, drop, ok } from './results'
+import { StepContext } from './steps'
 
 jest.mock('~/common/utils/logger', () => ({
     logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
@@ -34,6 +36,29 @@ function createTestMessage(overrides: Partial<Message> = {}): Message {
 
 describe('BaseChunkPipeline', () => {
     describe('basic functionality', () => {
+        it('hands a mixed-budget chunk the latest deadline of its elements', async () => {
+            // A chunk can hold elements from batches with different budgets. The
+            // step is worth running while any of them still has time, so it sees
+            // the one that expires last.
+            const earlier = BatchBudget.deadlines(Date.now() + 1000, null)
+            const later = BatchBudget.deadlines(Date.now() + 5000, null)
+            const seen: (StepContext | undefined)[] = []
+
+            const rootPipeline = createNewChunkPipeline<{ id: number }, { budget: BatchBudget }>().build()
+            const pipeline = new BaseChunkPipeline((items: { id: number }[], ctx?: StepContext) => {
+                seen.push(ctx)
+                return Promise.resolve(items.map((item) => ok(item)))
+            }, rootPipeline)
+
+            pipeline.feed([
+                createOkContext({ id: 1 }, { budget: earlier }),
+                createOkContext({ id: 2 }, { budget: later }),
+            ])
+            await pipeline.next()
+
+            expect(seen).toEqual([later.stepContext])
+        })
+
         it('should process batch through pipeline', async () => {
             const messages: Message[] = [
                 createTestMessage({ value: Buffer.from('test1'), offset: 1 }),
