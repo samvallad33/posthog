@@ -3,7 +3,7 @@ import { logger } from '~/common/utils/logger'
 
 import { BatchBudget } from './batch-budget'
 import { ChunkPipeline, ChunkPipelineResultWithContext, OkResultWithContext } from './chunk-pipeline.interface'
-import { pipelineStepDurationHistogram } from './metrics'
+import { pipelineStepDurationHistogram, recordBudgetCheckpoint } from './metrics'
 import { PipelineBuilderContext, PipelineResultWithContext } from './pipeline.interface'
 import { PipelineResult, PipelineResultOk, isOkResult, timeout } from './results'
 import { StepContext, UNLIMITED_STEP_CONTEXT } from './steps'
@@ -64,10 +64,13 @@ export async function applyChunkStepToResults<TIn, TOut, C, RPrev extends string
             continue
         }
         const budget = item.context.budget
-        if (budget?.exhausted && budget.enforce) {
-            budgetCutOff ??= new Set<number>()
-            budgetCutOff.add(index)
-            continue
+        if (budget?.exhausted) {
+            recordBudgetCheckpoint('chunk', stepName, budget.enforce)
+            if (budget.enforce) {
+                budgetCutOff ??= new Set<number>()
+                budgetCutOff.add(index)
+                continue
+            }
         }
         if (budget && (widestBudget === undefined || budget.softAt > widestBudget.softAt)) {
             widestBudget = budget

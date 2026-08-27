@@ -13,6 +13,8 @@ import {
     createNewChunkPipeline,
     createOkContext,
 } from './helpers'
+import { batchBudgetCheckpointCounter } from './metrics'
+import { getBudgetCheckpoints } from './metrics.test-utils'
 import { dlq, drop, isTimeoutResult, ok } from './results'
 import { StepContext } from './steps'
 
@@ -35,6 +37,10 @@ function createTestMessage(overrides: Partial<Message> = {}): Message {
 }
 
 describe('BaseChunkPipeline', () => {
+    beforeEach(() => {
+        batchBudgetCheckpointCounter.reset()
+    })
+
     describe('basic functionality', () => {
         it('hands a mixed-budget chunk the latest deadline of its elements', async () => {
             // A chunk can hold elements from batches with different budgets. The
@@ -99,6 +105,8 @@ describe('BaseChunkPipeline', () => {
 
             expect(seen).toEqual([{ id: 1 }])
             expect(results![0].result).toEqual(ok({ id: 10 }))
+            // Shadow mode still records what enforcement would have cut off.
+            expect(await getBudgetCheckpoints('chunk', 'enrichChunk', 'shadow')).toBe(1)
         })
 
         it('should process batch through pipeline', async () => {

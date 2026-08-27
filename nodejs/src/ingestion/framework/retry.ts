@@ -3,7 +3,7 @@ import { captureException } from '~/common/utils/posthog'
 import { RetryAbortedError, retryIfRetriable } from '~/common/utils/retries'
 
 import { ChunkProcessingStep } from './base-chunk-pipeline'
-import { pipelineRetryAttemptsHistogram } from './metrics'
+import { pipelineRetryAttemptsHistogram, recordBudgetCheckpoint } from './metrics'
 import { dlq, timeout } from './results'
 import { ProcessingStep, StepContext } from './steps'
 
@@ -56,6 +56,7 @@ export function withStepRetry<T, U, R extends string = never>(
         } catch (error) {
             if (error instanceof RetryAbortedError) {
                 pipelineRetryAttemptsHistogram.labels({ name, outcome: 'budget_exceeded' }).observe(attempts)
+                recordBudgetCheckpoint('retry', name, true)
                 return timeout(`budget exceeded while retrying ${name}`)
             }
 
@@ -122,6 +123,7 @@ export function withChunkRetry<T, U, R extends string = never>(
         } catch (error) {
             if (error instanceof RetryAbortedError) {
                 pipelineRetryAttemptsHistogram.labels({ name, outcome: 'budget_exceeded' }).observe(attempts)
+                recordBudgetCheckpoint('retry', name, true)
                 return values.map(() => timeout(`budget exceeded while retrying ${name}`))
             }
 
