@@ -1,5 +1,5 @@
 // Auto-generated from OpenRouter API - Do not edit manually
-// Generated at: 2026-08-26 20:43:40 UTC
+// Generated at: 2026-08-27 13:31:56 UTC
 
 export type CanonicalProvider =
     | 'default'
@@ -95,7 +95,6 @@ export type CanonicalProvider =
     | 'inceptron-fp4'
     | 'inceptron-int4'
     | 'io-net-fp16'
-    | 'io-net-fp4'
     | 'io-net-fp8'
     | 'ionstream-fp4'
     | 'liquid-fp8'
@@ -113,6 +112,7 @@ export type CanonicalProvider =
     | 'mistral-eu'
     | 'mistral-us'
     | 'mistral-zdr'
+    | 'modal-fp8'
     | 'modal-mxfp4'
     | 'modal-nvfp4'
     | 'modelrun-fp4'

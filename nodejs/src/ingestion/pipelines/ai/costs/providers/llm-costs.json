@@ -52,7 +52,7 @@
         "cost": {
             "default": {
                 "prompt_token": 3e-8,
-                "completion_token": 7.5e-8,
+                "completion_token": 1e-7,
                 "cache_read_token": 7e-9
             }
         }
@@ -1853,9 +1853,9 @@
         "model": "deepseek/deepseek-v4-flash",
         "cost": {
             "default": {
-                "prompt_token": 7.952e-8,
-                "completion_token": 1.5904e-7,
-                "cache_read_token": 1.5904e-8
+                "prompt_token": 7.798e-8,
+                "completion_token": 1.5596e-7,
+                "cache_read_token": 1.5596e-8
             },
             "alibaba-fp8": {
                 "prompt_token": 1.34e-7,
@@ -1903,7 +1903,7 @@
                 "cache_read_token": 2.8e-8
             },
             "mancer-fp8": {
-                "prompt_token": 1.55e-7,
+                "prompt_token": 1.5e-7,
                 "completion_token": 4.5e-7
             },
             "novita-fp8": {
@@ -1952,9 +1952,9 @@
                 "cache_read_token": 2e-8
             },
             "alibaba": {
-                "prompt_token": 1.76e-7,
-                "completion_token": 5.28e-7,
-                "cache_read_token": 1.76e-8
+                "prompt_token": 3.52e-7,
+                "completion_token": 0.000001056,
+                "cache_read_token": 3.52e-8
             },
             "ambient-fp4": {
                 "prompt_token": 8e-8,
@@ -2022,13 +2022,18 @@
                 "cache_read_token": 1.96e-8
             },
             "mancer-fp8": {
-                "prompt_token": 1.8e-7,
+                "prompt_token": 1.5e-7,
                 "completion_token": 4.5e-7
             },
             "morph-bf16": {
                 "prompt_token": 9.875e-8,
                 "completion_token": 2.78e-7,
                 "cache_read_token": 2.5e-8
+            },
+            "nextbit-fp8": {
+                "prompt_token": 4.4e-7,
+                "completion_token": 0.00000132,
+                "cache_read_token": 1.6e-8
             },
             "novita-fp8": {
                 "prompt_token": 4.4e-7,
@@ -2037,7 +2042,7 @@
             },
             "open-inference-fp4": {
                 "prompt_token": 3e-8,
-                "completion_token": 7.5e-8,
+                "completion_token": 1e-7,
                 "cache_read_token": 7e-9
             },
             "parasail-fp8": {
@@ -2046,8 +2051,8 @@
                 "cache_read_token": 7e-8
             },
             "phala": {
-                "prompt_token": 2e-7,
-                "completion_token": 4e-7,
+                "prompt_token": 2.2e-7,
+                "completion_token": 6.6e-7,
                 "cache_read_token": 7e-8
             },
             "reka-fp4": {
@@ -2081,8 +2086,8 @@
                 "cache_read_token": 3.5e-8
             },
             "wafer-fast": {
-                "prompt_token": 1.3e-7,
-                "completion_token": 2.8e-7,
+                "prompt_token": 2.8e-7,
+                "completion_token": 5.6e-7,
                 "cache_read_token": 7e-8
             }
         }
@@ -2206,9 +2211,9 @@
                 "cache_read_token": 3.74e-8
             },
             "alibaba": {
-                "prompt_token": 5.808e-7,
-                "completion_token": 0.0000017424,
-                "cache_read_token": 5.808e-8
+                "prompt_token": 0.000001122,
+                "completion_token": 0.000003366,
+                "cache_read_token": 1.122e-7
             },
             "baseten-fp4": {
                 "prompt_token": 0.00000132,
@@ -3190,6 +3195,17 @@
                 "input_audio_cache": 9e-8,
                 "internal_reasoning": 0.0000027
             },
+            "google-vertex-eu": {
+                "prompt_token": 2.75e-7,
+                "completion_token": 0.00000165,
+                "cache_read_token": 2.75e-8,
+                "cache_write_token": 8.333333333e-8,
+                "web_search": 0.014,
+                "image": 2.75e-7,
+                "audio": 5.5e-7,
+                "input_audio_cache": 5.5e-8,
+                "internal_reasoning": 0.00000165
+            },
             "google-vertex-global": {
                 "prompt_token": 2.5e-7,
                 "completion_token": 0.0000015,
@@ -3602,6 +3618,17 @@
                 "audio": 5.4e-7,
                 "input_audio_cache": 5.4e-8,
                 "internal_reasoning": 0.0000045
+            },
+            "google-vertex-eu": {
+                "prompt_token": 3.3e-7,
+                "completion_token": 0.00000275,
+                "cache_read_token": 3.3e-8,
+                "cache_write_token": 8.333333333e-8,
+                "web_search": 0.014,
+                "image": 3.3e-7,
+                "audio": 3.3e-7,
+                "input_audio_cache": 3.3e-8,
+                "internal_reasoning": 0.00000275
             },
             "google-vertex-global": {
                 "prompt_token": 3e-7,
@@ -5153,6 +5180,16 @@
                 "prompt_token": 0.000002,
                 "completion_token": 0.000006,
                 "cache_read_token": 2e-7
+            },
+            "mistral-eu": {
+                "prompt_token": 0.0000022,
+                "completion_token": 0.0000066,
+                "cache_read_token": 2.2e-7
+            },
+            "mistral-zdr": {
+                "prompt_token": 0.000002,
+                "completion_token": 0.000006,
+                "cache_read_token": 2e-7
             }
         }
     },
@@ -5168,6 +5205,11 @@
                 "prompt_token": 0.000002,
                 "completion_token": 0.000006,
                 "cache_read_token": 2e-7
+            },
+            "mistral-eu": {
+                "prompt_token": 0.0000022,
+                "completion_token": 0.0000066,
+                "cache_read_token": 2.2e-7
             }
         }
     },
@@ -5310,6 +5352,11 @@
                 "prompt_token": 2e-7,
                 "completion_token": 6e-7,
                 "cache_read_token": 2e-8
+            },
+            "mistral-eu": {
+                "prompt_token": 2.2e-7,
+                "completion_token": 6.6e-7,
+                "cache_read_token": 2.2e-8
             }
         }
     },
@@ -5408,6 +5455,11 @@
                 "prompt_token": 0.000002,
                 "completion_token": 0.000006,
                 "cache_read_token": 2e-7
+            },
+            "mistral-eu": {
+                "prompt_token": 0.0000022,
+                "completion_token": 0.0000066,
+                "cache_read_token": 2.2e-7
             }
         }
     },
@@ -5477,9 +5529,9 @@
         "model": "moonshotai/kimi-k2.5",
         "cost": {
             "default": {
-                "prompt_token": 4.5e-7,
-                "completion_token": 0.00000225,
-                "cache_read_token": 7e-8
+                "prompt_token": 6e-7,
+                "completion_token": 0.000003,
+                "cache_read_token": 1e-7
             },
             "amazon-bedrock-us-east-2": {
                 "prompt_token": 6e-7,
@@ -5576,8 +5628,8 @@
                 "cache_read_token": 3.5e-7
             },
             "decart-fp4": {
-                "prompt_token": 5.372e-7,
-                "completion_token": 0.0000022618,
+                "prompt_token": 5.684e-7,
+                "completion_token": 0.000003332,
                 "cache_read_token": 9.05e-8
             },
             "deepinfra-fp4": {
@@ -5601,9 +5653,9 @@
                 "cache_read_token": 1.6e-7
             },
             "inceptron-int4": {
-                "prompt_token": 5.4e-7,
+                "prompt_token": 5.6e-7,
                 "completion_token": 0.00000339,
-                "cache_read_token": 1.3e-7
+                "cache_read_token": 1.7e-7
             },
             "moonshotai-int4": {
                 "prompt_token": 9.5e-7,
@@ -5646,9 +5698,9 @@
         "model": "moonshotai/kimi-k2.7-code",
         "cost": {
             "default": {
-                "prompt_token": 6.7e-7,
+                "prompt_token": 6.6e-7,
                 "completion_token": 0.0000034,
-                "cache_read_token": 1.9e-7
+                "cache_read_token": 1.8e-7
             },
             "alibaba-fp8": {
                 "prompt_token": 9.5e-7,
@@ -5675,15 +5727,20 @@
                 "completion_token": 0.0000034,
                 "cache_read_token": 1.36e-7
             },
+            "fireworks": {
+                "prompt_token": 0.0000019,
+                "completion_token": 0.000008,
+                "cache_read_token": 3.8e-7
+            },
             "gmicloud-fp8": {
                 "prompt_token": 9.5e-7,
                 "completion_token": 0.000004,
                 "cache_read_token": 1.9e-7
             },
             "inceptron-int4": {
-                "prompt_token": 6.7e-7,
+                "prompt_token": 6.6e-7,
                 "completion_token": 0.0000034,
-                "cache_read_token": 1.9e-7
+                "cache_read_token": 1.8e-7
             },
             "modelrun-fp4": {
                 "prompt_token": 8.5e-7,
@@ -5951,7 +6008,7 @@
             "default": {
                 "prompt_token": 5e-8,
                 "completion_token": 2e-7,
-                "cache_read_token": 3e-8
+                "cache_read_token": 2.5e-8
             },
             "crusoe-fp8": {
                 "prompt_token": 5e-8,
@@ -8063,7 +8120,7 @@
                 "cache_read_token": 7.5e-8
             },
             "mancer-fp8": {
-                "prompt_token": 8.5e-8,
+                "prompt_token": 8e-8,
                 "completion_token": 5e-7
             },
             "mara": {
@@ -8775,8 +8832,9 @@
         "model": "qwen/qwen3-235b-a22b-2507",
         "cost": {
             "default": {
-                "prompt_token": 9e-8,
-                "completion_token": 5.5e-7
+                "prompt_token": 8.75e-8,
+                "completion_token": 3.5e-7,
+                "cache_read_token": 1.75e-8
             },
             "alibaba": {
                 "prompt_token": 1.495e-7,
@@ -9137,10 +9195,6 @@
             "google-vertex-global": {
                 "prompt_token": 1.5e-7,
                 "completion_token": 0.0000012
-            },
-            "nebius-fp8": {
-                "prompt_token": 1.5e-7,
-                "completion_token": 0.0000012
             }
         }
     },
@@ -9422,6 +9476,11 @@
                 "prompt_token": 6e-7,
                 "completion_token": 0.0000036
             },
+            "morph-fp4": {
+                "prompt_token": 5e-7,
+                "completion_token": 0.0000035,
+                "cache_read_token": 3e-7
+            },
             "novita": {
                 "prompt_token": 6e-7,
                 "completion_token": 0.0000036
@@ -9521,8 +9580,9 @@
         "model": "qwen/qwen3.6-27b",
         "cost": {
             "default": {
-                "prompt_token": 3.2e-7,
-                "completion_token": 0.0000032
+                "prompt_token": 6e-7,
+                "completion_token": 0.0000036,
+                "cache_read_token": 1.2e-7
             },
             "alibaba": {
                 "prompt_token": 4.5e-7,
@@ -9541,6 +9601,10 @@
             "deepinfra-fp8": {
                 "prompt_token": 3.2e-7,
                 "completion_token": 0.0000032
+            },
+            "morph-fp4": {
+                "prompt_token": 2.89e-7,
+                "completion_token": 0.0000024
             },
             "phala": {
                 "prompt_token": 3.2e-7,
@@ -9561,13 +9625,13 @@
         "model": "qwen/qwen3.6-35b-a3b",
         "cost": {
             "default": {
-                "prompt_token": 1.4e-7,
-                "completion_token": 0.000001,
+                "prompt_token": 1e-7,
+                "completion_token": 9e-7,
                 "cache_read_token": 5e-8
             },
             "akashml-fp8": {
-                "prompt_token": 1.4e-7,
-                "completion_token": 0.000001,
+                "prompt_token": 1e-7,
+                "completion_token": 9e-7,
                 "cache_read_token": 5e-8
             },
             "atlas-cloud-fp8": {
@@ -9789,6 +9853,10 @@
                 "completion_token": 0.0000034,
                 "cache_read_token": 2.5e-7
             },
+            "morph-fp4": {
+                "prompt_token": 2.89e-7,
+                "completion_token": 0.0000024
+            },
             "parasail-fp8": {
                 "prompt_token": 4.5e-7,
                 "completion_token": 0.0000032
@@ -9806,6 +9874,23 @@
             "venice-fp8": {
                 "prompt_token": 4.5e-7,
                 "completion_token": 0.0000032
+            }
+        }
+    },
+    {
+        "model": "qwen/qwen3.8-flash",
+        "cost": {
+            "default": {
+                "prompt_token": 1.5e-7,
+                "completion_token": 4.7e-7,
+                "cache_read_token": 1.6e-8,
+                "cache_write_token": 2e-7
+            },
+            "alibaba": {
+                "prompt_token": 1.5e-7,
+                "completion_token": 4.7e-7,
+                "cache_read_token": 1.6e-8,
+                "cache_write_token": 2e-7
             }
         }
     },
@@ -10057,9 +10142,9 @@
         "model": "tencent/hy3",
         "cost": {
             "default": {
-                "prompt_token": 8.25e-8,
-                "completion_token": 3.3e-7,
-                "cache_read_token": 2.0625e-8
+                "prompt_token": 1.32e-7,
+                "completion_token": 5.28e-7,
+                "cache_read_token": 3.3e-8
             },
             "atlas-cloud-fp8": {
                 "prompt_token": 2e-7,
@@ -10092,9 +10177,9 @@
                 "cache_read_token": 4e-8
             },
             "tencent-fp8": {
-                "prompt_token": 8.25e-8,
-                "completion_token": 3.3e-7,
-                "cache_read_token": 2.0625e-8
+                "prompt_token": 1.32e-7,
+                "completion_token": 5.28e-7,
+                "cache_read_token": 3.3e-8
             }
         }
     },
@@ -10553,7 +10638,7 @@
                 "completion_token": 2.8e-7,
                 "cache_read_token": 2.8e-9
             },
-            "deepinfra-bf16": {
+            "deepinfra-fp8": {
                 "prompt_token": 4e-7,
                 "completion_token": 0.000002,
                 "cache_read_token": 8e-8
@@ -10572,6 +10657,11 @@
                 "prompt_token": 1.4e-7,
                 "completion_token": 2.8e-7,
                 "cache_read_token": 5e-8
+            },
+            "streamlake": {
+                "prompt_token": 1.4e-7,
+                "completion_token": 2.8e-7,
+                "cache_read_token": 2.8e-9
             },
             "xiaomi-fp8": {
                 "prompt_token": 1.4e-7,
@@ -10688,9 +10778,9 @@
         "model": "z-ai/glm-4.6",
         "cost": {
             "default": {
-                "prompt_token": 5e-7,
-                "completion_token": 0.000002,
-                "cache_read_token": 1e-7
+                "prompt_token": 4.3e-7,
+                "completion_token": 0.00000175,
+                "cache_read_token": 8e-8
             },
             "atlas-cloud-fp8": {
                 "prompt_token": 6e-7,
@@ -10996,6 +11086,11 @@
                 "completion_token": 0.00000374,
                 "cache_read_token": 2.21e-7
             },
+            "akashml-fp8": {
+                "prompt_token": 0.0000014,
+                "completion_token": 0.0000044,
+                "cache_read_token": 2.6e-7
+            },
             "alibaba-fast": {
                 "prompt_token": 0.00000231,
                 "completion_token": 0.00000726,
@@ -11095,11 +11190,6 @@
                 "prompt_token": 7.5e-7,
                 "completion_token": 0.0000024,
                 "cache_read_token": 1.7e-7
-            },
-            "io-net-fp4": {
-                "prompt_token": 6.8e-7,
-                "completion_token": 0.0000033,
-                "cache_read_token": 1.6e-7
             },
             "makora-fp4": {
                 "prompt_token": 7.2e-7,
@@ -11224,6 +11314,11 @@
                 "completion_token": 2.5e-7,
                 "cache_read_token": 1.5e-8
             },
+            "baseten-fp8": {
+                "prompt_token": 1.5e-7,
+                "completion_token": 5e-7,
+                "cache_read_token": 3e-8
+            },
             "cloudflare": {
                 "prompt_token": 1.5e-7,
                 "completion_token": 5e-7,
@@ -11244,10 +11339,34 @@
                 "completion_token": 5e-7,
                 "cache_read_token": 3e-8
             },
+            "modal-fp8": {
+                "prompt_token": 4.5e-7,
+                "completion_token": 0.0000015,
+                "cache_read_token": 9e-8
+            },
             "novita-fp8": {
                 "prompt_token": 1.5e-7,
                 "completion_token": 5e-7,
                 "cache_read_token": 3e-8
+            },
+            "parasail-fp8": {
+                "prompt_token": 1.5e-7,
+                "completion_token": 5e-7
+            },
+            "reka-fp8": {
+                "prompt_token": 1.5e-7,
+                "completion_token": 5e-7,
+                "cache_read_token": 3e-8
+            },
+            "together": {
+                "prompt_token": 1.5e-7,
+                "completion_token": 5e-7,
+                "cache_read_token": 3e-8
+            },
+            "venice": {
+                "prompt_token": 9.375e-8,
+                "completion_token": 3.125e-7,
+                "cache_read_token": 1.875e-8
             },
             "z-ai-fp8": {
                 "prompt_token": 1.5e-7,
