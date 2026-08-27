@@ -7,6 +7,7 @@ events see the full picture.
 """
 
 import json
+import uuid
 from typing import Any, Optional
 
 from django.db import transaction
@@ -18,6 +19,7 @@ from posthog.cdp.internal_events import InternalEventEvent, InternalEventPerson,
 from posthog.models.user import User
 
 from products.error_tracking.backend.models import ErrorTrackingIssue, ErrorTrackingIssueFingerprintV2
+from products.error_tracking.backend.temporal.alerts.dispatch import start_alert_delivery_workflow
 
 logger = structlog.get_logger(__name__)
 
@@ -74,19 +76,27 @@ def produce_issue_lifecycle_event_on_commit(
         .values_list("fingerprint", flat=True)
         .first()
     )
+    issue_id = str(issue.id)
+    issue_name = issue.name
+    issue_description = issue.description
+    # The notification id names both the internal event and the alert delivery
+    # workflow, so redelivered starts and retries stay idempotent per transition.
+    notification_id = str(uuid.uuid4())
     properties: dict[str, Any] = {
-        "name": issue.name,
-        "description": issue.description,
+        "name": issue_name,
+        "description": issue_description,
         "status": status_label(status if status is not None else issue.status),
         **({"fingerprint": fingerprint} if fingerprint is not None else {}),
         **(extra_properties or {}),
     }
-    internal_event = InternalEventEvent(event=event, distinct_id=str(issue.id), properties=properties)
+    internal_event = InternalEventEvent(event=event, distinct_id=issue_id, properties=properties, uuid=notification_id)
 
     person = None
+    actor_email: Optional[str] = None
     if user is not None:
         user_data = UserBasicSerializer(user).data
         person = InternalEventPerson(id=str(user_data["id"]), properties=dict(user_data))
+        actor_email = user.email
 
     def _produce() -> None:
         try:
@@ -95,5 +105,18 @@ def produce_issue_lifecycle_event_on_commit(
             # Already logged by produce_internal_event; alert emission must never
             # fail the mutation that triggered it.
             pass
+        status_property = properties.get("status")
+        assignee_property_value = properties.get("assignee")
+        start_alert_delivery_workflow(
+            team_id=team_id,
+            event=event,
+            issue_id=issue_id,
+            notification_id=notification_id,
+            issue_name=issue_name,
+            issue_description=issue_description,
+            status=status_property if isinstance(status_property, str) else None,
+            assignee=assignee_property_value if isinstance(assignee_property_value, str) else None,
+            actor_email=actor_email,
+        )
 
     transaction.on_commit(_produce)
